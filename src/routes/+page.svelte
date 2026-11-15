@@ -75,6 +75,7 @@
   import { isPreviewLocale } from "$lib/i18n/catalog";
   import type { MessageKey } from "$lib/i18n/state.svelte";
   import { confirmDestructiveAction } from "$lib/confirm";
+  import { closeOnBackdrop } from "$lib/dialog-backdrop";
   import {
     applyImageLayout,
     clampImageWidth,
@@ -11993,9 +11994,7 @@
     </aside>
 </div>
 
-<dialog class="settings-dialog research-markdown-dialog" bind:this={researchMarkdownDialog} onclick={(event) => {
-  if (event.target === researchMarkdownDialog) researchMarkdownDialog.close();
-}}>
+<dialog class="settings-dialog research-markdown-dialog" bind:this={researchMarkdownDialog} use:closeOnBackdrop>
   <div class="settings-header">
     <div><span class="settings-kicker">{t("research.wikiFile")}</span><h2>{researchMarkdownTitle}</h2></div>
     <button class="close-settings" aria-label={t("research.close")} onclick={() => researchMarkdownDialog.close()}><X size={15} aria-hidden="true" /></button>
@@ -12005,9 +12004,7 @@
 
 <ShortcutsSheet open={shortcutsOpen} onClose={() => (shortcutsOpen = false)} onSavePdf={saveShortcutsPdf} />
 
-<dialog class="settings-dialog main-settings-dialog" bind:this={settingsDialog} onclick={(event) => {
-  if (event.target === settingsDialog) settingsDialog.close();
-}}>
+<dialog class="settings-dialog main-settings-dialog" bind:this={settingsDialog} use:closeOnBackdrop>
   <div class="settings-header">
     <div><span class="settings-kicker">PROSECRAFT</span><h2>{t("settings.title")}</h2></div>
     <button class="close-settings" aria-label={t("settings.close")} onclick={() => settingsDialog.close()}><X size={15} aria-hidden="true" /></button>
@@ -12590,9 +12587,7 @@
   <div class="settings-footer"><span>{t("settings.savedOnDevice")}</span><button class="done-button" onclick={() => settingsDialog.close()}>{t("common.done")}</button></div>
 </dialog>
 
-<dialog class="settings-dialog" bind:this={aboutDialog} onclick={(event) => {
-  if (event.target === aboutDialog) aboutDialog.close();
-}}>
+<dialog class="settings-dialog" bind:this={aboutDialog} use:closeOnBackdrop>
   <div class="settings-header">
     <div><span class="settings-kicker">{t("about.kicker")}</span><h2>{APP_NAME}</h2></div>
     <button class="close-settings" aria-label={t("about.close")} onclick={() => aboutDialog.close()}><X size={15} aria-hidden="true" /></button>
@@ -12641,9 +12636,7 @@
   <div class="settings-footer"><span>{APP_NAME} {APP_VERSION}</span><button class="done-button" onclick={() => aboutDialog.close()}>{t("common.done")}</button></div>
 </dialog>
 
-<dialog class="settings-dialog passphrase-dialog" bind:this={passphraseDialog} onclick={(event) => {
-  if (event.target === passphraseDialog && !passphraseBusy) passphraseDialog.close();
-}}>
+<dialog class="settings-dialog passphrase-dialog" bind:this={passphraseDialog} use:closeOnBackdrop={{ enabled: !passphraseBusy }}>
   <form onsubmit={submitPassphrase}>
     <div class="settings-header">
       <div>
@@ -12700,9 +12693,7 @@
   </form>
 </dialog>
 
-<dialog class="settings-dialog starter-dialog" bind:this={starterDialog} onclick={(event) => {
-  if (event.target === starterDialog) starterDialog.close();
-}}>
+<dialog class="settings-dialog starter-dialog" bind:this={starterDialog} use:closeOnBackdrop>
   <form onsubmit={createProjectFromStarter}>
     <div class="settings-header">
       <div><span class="settings-kicker">PROSECRAFT</span><h2>{t("starter.title")}</h2></div>
@@ -12874,9 +12865,7 @@
   </form>
 </dialog>
 
-<dialog class="settings-dialog project-settings-dialog" bind:this={projectSettingsDialog} onclick={(event) => {
-  if (event.target === projectSettingsDialog) projectSettingsDialog.close();
-}}>
+<dialog class="settings-dialog project-settings-dialog" bind:this={projectSettingsDialog} use:closeOnBackdrop>
   <form onsubmit={saveProjectSettings}>
     <div class="settings-header">
       <div><span class="settings-kicker">PROSECRAFT</span><h2>{t("projectSettings.title")}</h2></div>
@@ -12908,9 +12897,7 @@
   </form>
 </dialog>
 
-<dialog class="settings-dialog labels-dialog" bind:this={labelsDialog} onclose={restoreLabelsDialogFocus} onclick={(event) => {
-  if (event.target === labelsDialog) labelsDialog.close();
-}}>
+<dialog class="settings-dialog labels-dialog" bind:this={labelsDialog} onclose={restoreLabelsDialogFocus} use:closeOnBackdrop>
   <form onsubmit={saveLabels}>
     <div class="settings-header">
       <div><span class="settings-kicker">PROSECRAFT</span><h2>{t("labels.title")}</h2></div>
@@ -12959,9 +12946,7 @@
   </form>
 </dialog>
 
-<dialog class="settings-dialog comments-dialog" bind:this={commentsDialog} onclick={(event) => {
-  if (event.target === commentsDialog) commentsDialog.close();
-}}>
+<dialog class="settings-dialog comments-dialog" bind:this={commentsDialog} use:closeOnBackdrop>
   <div class="settings-header">
     <div><span class="settings-kicker">{t("comments.sceneKicker")}</span><h2>{t("progress.tab.comments")}</h2></div>
     <button class="close-settings" aria-label={t("comments.close")} type="button" onclick={() => commentsDialog.close()}>×</button>
@@ -13016,9 +13001,7 @@
   </div>
 </dialog>
 
-<dialog class="settings-dialog snapshots-dialog" bind:this={snapshotsDialog} onclick={(event) => {
-  if (event.target === snapshotsDialog) snapshotsDialog.close();
-}}>
+<dialog class="settings-dialog snapshots-dialog" bind:this={snapshotsDialog} use:closeOnBackdrop>
   <div class="settings-header">
     <div><span class="settings-kicker">{inChapterMode ? t("snapshots.chapterKicker") : t("snapshots.sceneKicker")}</span><h2>{t("progress.tab.snapshots")}</h2></div>
     <button class="close-settings" aria-label={t("snapshots.close")} type="button" onclick={() => snapshotsDialog.close()}><X size={15} aria-hidden="true" /></button>
@@ -13059,9 +13042,7 @@
   </div>
 </dialog>
 
-<dialog class="settings-dialog markdown-import-dialog" bind:this={markdownImportDialog} onclick={(event) => {
-  if (event.target === markdownImportDialog && !markdownImportBusy) markdownImportDialog.close();
-}}>
+<dialog class="settings-dialog markdown-import-dialog" bind:this={markdownImportDialog} use:closeOnBackdrop={{ enabled: !markdownImportBusy }}>
   <form onsubmit={(event) => void importMarkdownFolder(event)}>
     <div class="settings-header">
       <div><span class="settings-kicker">{t("import.kicker")}</span><h2>{t("import.markdownTitle")}</h2></div>
@@ -13110,9 +13091,7 @@
   </form>
 </dialog>
 
-<dialog class="settings-dialog research-link-dialog" bind:this={researchLinkDialog} onclick={(event) => {
-  if (event.target === researchLinkDialog) researchLinkDialog.close();
-}}>
+<dialog class="settings-dialog research-link-dialog" bind:this={researchLinkDialog} use:closeOnBackdrop>
   <form onsubmit={saveResearchLink}>
     <div class="settings-header">
       <div><span class="settings-kicker">{t("tree.wiki")}</span><h2>{t("link.title")}</h2></div>
@@ -13159,9 +13138,7 @@
   </form>
 </dialog>
 
-<dialog class="settings-dialog scrivener-import-dialog" bind:this={scrivenerImportDialog} onclick={(event) => {
-  if (event.target === scrivenerImportDialog) scrivenerImportDialog.close();
-}}>
+<dialog class="settings-dialog scrivener-import-dialog" bind:this={scrivenerImportDialog} use:closeOnBackdrop>
   <form onsubmit={(event) => void submitScrivenerImport(event)}>
     <div class="settings-header">
       <div><span class="settings-kicker">SCRIVENER</span><h2>{t("scrivener.title")}</h2></div>
@@ -13235,9 +13212,7 @@
   />
 {/if}
 
-<dialog class="settings-dialog rich-dialog" bind:this={richDialog} onclick={(event) => {
-  if (event.target === richDialog) closeRichDialog();
-}} onclose={() => { richDialogOpen = false; }}>
+<dialog class="settings-dialog rich-dialog" bind:this={richDialog} use:closeOnBackdrop={{ onClose: closeRichDialog }} onclose={() => { richDialogOpen = false; }}>
   <form onsubmit={(event) => { event.preventDefault(); saveRichDialog(); }}>
     <div class="settings-header">
       <div>
