@@ -1,6 +1,7 @@
 import { prepareBookRichContent } from "../rich/prepare";
 import { resolveCoverImage } from "./cover";
 import { NATIVE_DOCX_ENABLED, nativeDocxDocument } from "./native-docx";
+import { NATIVE_EPUB_ENABLED, nativeEpubSpec } from "./native-epub";
 import { exportHtml } from "./html";
 import { resolveStyleTokens } from "./presets";
 import type { CompiledBook, ExportPayload, ExportFormat, PublishOptions } from "./types";
@@ -36,6 +37,18 @@ export async function renderExport(
       return exportPdf(preparedBook, options);
     }
     case "epub": {
+      if (NATIVE_EPUB_ENABLED) {
+        const { isTauri } = await import("@tauri-apps/api/core");
+        if (isTauri()) {
+          return {
+            blob: new Blob([], { type: "application/epub+zip" }),
+            filename: `${slugifyFilename(book.title)}.${FORMAT_INFO.epub.extension}`,
+            extension: FORMAT_INFO.epub.extension,
+            formatName: FORMAT_INFO.epub.formatName,
+            nativeEpub: await nativeEpubSpec(preparedBook, options)
+          };
+        }
+      }
       const { exportEpub } = await import("./epub");
       return exportEpub(preparedBook, options);
     }

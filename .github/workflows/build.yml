@@ -63,3 +63,9 @@ jobs:
 
       - name: Compare the native DOCX writer with the TypeScript one
         run: DOCX_HARNESS="$PWD/tools/docx-parity/target/debug/docx-parity" DOCX_PARITY_OUT="$RUNNER_TEMP/parity" npx vitest run src/lib/publish/bridge.test.ts
+
+      - name: Build the EPUB parity harness
+        run: cargo build --manifest-path tools/epub-parity/Cargo.toml
+
+      - name: Compare the native EPUB packager with the TypeScript one
+        run: EPUB_HARNESS="$PWD/tools/epub-parity/target/debug/epub-parity" DOCX_PARITY_OUT="$RUNNER_TEMP/parity" npx vitest run src/lib/publish/epub-bridge.test.ts
