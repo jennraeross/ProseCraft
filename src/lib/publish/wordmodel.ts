@@ -34,7 +34,7 @@ export type WMParagraph = {
 export type WMWordModel = {
   body: WMParagraph[];
   lastSection: Props;
-  parts: Record<string, { kind: "footnote"; blocks: WMParagraph[] }>;
+  parts: Record<string, { kind: "footnote" | "header" | "footer"; blocks: WMParagraph[] }>;
   styles: {
     defaultChr: Props;
     defaultPara: Props;
@@ -163,7 +163,7 @@ export function bookToWordModel(book: CompiledBook, options: PublishOptions): WM
   const notes = resolveBookFootnotes(book, options);
   const body: WMParagraph[] = [];
 
-  const page: Props = {
+  const section = (extra: Props = {}): Props => ({
     start: "nextPage",
     pageW: tokens.page.widthPt,
     pageH: tokens.page.heightPt,
@@ -174,11 +174,30 @@ export function bookToWordModel(book: CompiledBook, options: PublishOptions): WM
     marginRight: tokens.page.marginRightPt,
     header: 36,
     footer: 36,
-    gutter: 0
-  };
+    gutter: 0,
+    ...extra
+  });
 
-  if (options.includeChapterTitles) {
-    // handled per chapter below
+  if (options.includeTitlePage && book.title) {
+    const title = rune(book.title);
+    title.props = { align: "center", spaceBefore: 120, spaceAfter: 12 };
+    title.runs = [{ len: byteLen(book.title), props: { bold: true, size: 28 } }];
+    body.push(title);
+
+    if (book.subtitle) {
+      const subtitle = rune(book.subtitle);
+      subtitle.props = { align: "center", spaceAfter: 24 };
+      subtitle.runs = [{ len: byteLen(book.subtitle), props: { italic: true, size: 13, color: "666666" } }];
+      body.push(subtitle);
+    }
+
+    if (book.author) {
+      const author = rune(`by ${book.author}`);
+      author.props = { align: "center", spaceBefore: 36 };
+      author.section = section({ valign: "center" });
+      author.runs = [{ len: byteLen(author.text), props: { caps: true, size: 12, color: "666666" } }];
+      body.push(author);
+    }
   }
 
   book.chapters.forEach((chapter, chapterIndex) => {
@@ -207,9 +226,6 @@ export function bookToWordModel(book: CompiledBook, options: PublishOptions): WM
     }
   });
 
-  if (body.length > 0) {
-    body[body.length - 1].section = page;
-  }
 
   const parts: WMWordModel["parts"] = {};
   for (const note of notes.all) {
@@ -217,6 +233,31 @@ export function bookToWordModel(book: CompiledBook, options: PublishOptions): WM
     notePara.props = { style: "BodyText" };
     parts[String(note.index)] = { kind: "footnote", blocks: [notePara] };
   }
+
+  let nextPartId = notes.all.length + 1;
+  let headers: Props = { default: null, first: null, even: null };
+  let footers: Props = { default: null, first: null, even: null };
+
+  if (tokens.runningHeader) {
+    const text = book.author ? `${book.author} / ${book.title}` : book.title;
+    const line = rune(text);
+    line.props = { align: "center" };
+    line.runs = [{ len: byteLen(text), props: { caps: true, size: 9, color: "777777" } }];
+    const id = nextPartId++;
+    parts[String(id)] = { kind: "header", blocks: [line] };
+    headers = { default: id, first: null, even: null };
+  }
+  if (tokens.pageNumbers) {
+    const line: WMParagraph = { kind: "para", text: OBJ, runs: [{ len: byteLen(OBJ) }], props: { align: "center" }, objects: [{ type: "field", instr: " PAGE ", result: "1" }] };
+    line.runs = [{ len: byteLen(OBJ), props: { size: 9, color: "777777" } }];
+    const id = nextPartId++;
+    parts[String(id)] = { kind: "footer", blocks: [line] };
+    footers = { default: id, first: null, even: null };
+  }
+
+  // The body section is the document's final one: it belongs in lastSection, not on a
+  // paragraph (a paragraph's section is an intermediate break, like the title page's).
+  const bodySection = section({ headers, footers });
 
   const styles: WMWordModel["styles"] = {
     defaultChr: { font: tokens.docxFont, size: tokens.bodySizePt },
@@ -257,7 +298,7 @@ export function bookToWordModel(book: CompiledBook, options: PublishOptions): WM
 
   return {
     body,
-    lastSection: page,
+    lastSection: bodySection,
     parts,
     styles,
     core: { title: book.title, creator: book.author || "", description: book.subtitle || "" }

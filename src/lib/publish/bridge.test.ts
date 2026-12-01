@@ -66,13 +66,53 @@ const books = {
   })
 };
 
-const stylesOf = (docx: Uint8Array) => {
+type RunShape = { text: string; bold: boolean; italic: boolean; caps: boolean; color: string | null; size: string | null };
+type ParaShape = { style: string | null; align: string | null; spacing: string | null; section: string | null; runs: RunShape[] };
+
+/** The parts of the package that must match, with attribute order and ids ignored. */
+function shape(docx: Uint8Array) {
   const parts = unzipSync(docx);
   const xml = strFromU8(parts["word/document.xml"]);
-  const styles = [...xml.matchAll(/w:pStyle w:val="([^"]+)"/g)].map((m) => m[1]);
-  const texts = [...xml.matchAll(/<w:t[^>]*>([^<]*)<\/w:t>/g)].map((m) => m[1]);
-  return { styles, texts, paragraphs: (xml.match(/<w:p[ >]/g) ?? []).length };
-};
+  const paragraphs: ParaShape[] = [];
+  for (const raw of xml.match(/<w:p[ >][\s\S]*?<\/w:p>/g) ?? []) {
+    const style = /<w:pStyle w:val="([^"]+)"/.exec(raw)?.[1] ?? null;
+    const align = /<w:jc w:val="([^"]+)"/.exec(raw)?.[1] ?? null;
+    const spacing = /<w:spacing([^/]*)\/>/.exec(raw)?.[1]
+      ? [.../<w:spacing([^/]*)\/>/.exec(raw)![1].matchAll(/(\w+)="([^"]*)"/g)].map((m) => `${m[1]}=${m[2]}`).sort().join(" ")
+      : null;
+    const section = /<w:vAlign w:val="([^"]+)"/.exec(raw)?.[1] ?? null;
+    const runs: RunShape[] = [];
+    for (const run of raw.match(/<w:r>[\s\S]*?<\/w:r>/g) ?? []) {
+      const text = [...run.matchAll(/<w:t[^>]*>([^<]*)<\/w:t>/g)].map((m) => m[1]).join("");
+      if (!text) continue;
+      runs.push({
+        text,
+        bold: /<w:b\/>/.test(run),
+        italic: /<w:i\/>/.test(run),
+        caps: /<w:caps\/>/.test(run),
+        color: /<w:color w:val="([^"]+)"/.exec(run)?.[1] ?? null,
+        size: /<w:sz w:val="(\d+)"/.exec(run)?.[1] ?? null
+      });
+    }
+    paragraphs.push({ style, align, spacing, section, runs });
+  }
+
+  const notes = parts["word/footnotes.xml"]
+    ? [...strFromU8(parts["word/footnotes.xml"]).matchAll(/<w:footnote[ >][\s\S]*?<\/w:footnote>/g)].map((m) =>
+        [...m[0].matchAll(/<w:t[^>]*>([^<]*)<\/w:t>/g)].map((t) => t[1]).join("")
+      )
+    : [];
+
+  const header = parts["word/header1.xml"]
+    ? [...strFromU8(parts["word/header1.xml"]).matchAll(/<w:t[^>]*>([^<]*)<\/w:t>/g)].map((m) => m[1]).join("")
+    : null;
+  const footerHasPageField = parts["word/footer1.xml"]
+    ? /<w:instrText[^>]*>\s*PAGE\s*<\/w:instrText>/.test(strFromU8(parts["word/footer1.xml"]))
+    : false;
+
+  // Separator/continuation entries carry no text; a document with no notes has no part at all.
+  return { paragraphs, notes: notes.filter((note) => note.length > 0), header, footerHasPageField };
+}
 
 describe("wordmodel bridge parity", () => {
   for (const [name, book] of Object.entries(books)) {
@@ -90,12 +130,7 @@ describe("wordmodel bridge parity", () => {
         throw new Error(`harness: ${(error as { stderr?: Buffer }).stderr?.toString() ?? error}`);
       }
       const reference = new Uint8Array(await (await exportDocx(book, options)).blob.arrayBuffer());
-      const mine = new Uint8Array(readFileSync(rustDocx));
-      const a = stylesOf(reference);
-      const b = stylesOf(mine);
-      console.log(name, "reference", a.paragraphs, a.styles.join(","), a.texts);
-      console.log(name, "rust     ", b.paragraphs, b.styles.join(","), b.texts);
-      expect(b.texts.length).toBeGreaterThan(0);
+      expect(shape(new Uint8Array(readFileSync(rustDocx)))).toEqual(shape(reference));
     });
   }
 });
