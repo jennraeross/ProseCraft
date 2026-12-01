@@ -8,7 +8,7 @@
 import { buildEpubSpec } from "./epub";
 import type { CompiledBook, PublishOptions } from "./types";
 
-export const NATIVE_EPUB_ENABLED = false;
+export const NATIVE_EPUB_ENABLED = true;
 
 export async function nativeEpubSpec(book: CompiledBook, options: PublishOptions): Promise<string> {
   return JSON.stringify(await buildEpubSpec(book, options));
