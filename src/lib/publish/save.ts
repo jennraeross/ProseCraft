@@ -59,9 +59,13 @@ export async function saveExport(payload: ExportPayload): Promise<SaveResult> {
       filters: [{ name: payload.formatName, extensions: [payload.extension] }]
     });
     if (!path) return { outcome: "cancelled" };
-    if (payload.nativeDocx) {
+    if (payload.nativeDocx || payload.nativeEpub) {
       const { invoke } = await import("@tauri-apps/api/core");
-      await invoke("export_docx", { document: payload.nativeDocx, path });
+      if (payload.nativeDocx) {
+        await invoke("export_docx", { document: payload.nativeDocx, path });
+      } else {
+        await invoke("export_epub", { spec: payload.nativeEpub, path });
+      }
       return { outcome: "saved", filename: basename(path, payload.filename) };
     }
     const bytes = new Uint8Array(await payload.blob.arrayBuffer());
