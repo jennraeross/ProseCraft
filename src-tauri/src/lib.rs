@@ -334,6 +334,126 @@ fn sync_create_dir(path: String) -> Result<(), String> {
 /// Writes a DOCX from craft-wordmodel JSON (ADR 0002). Mapping the book is the
 /// frontend's job; this side only writes the package. CPU-bound on a long book, so
 /// it runs off the IPC thread.
+/// The EPUB the frontend describes (ADR 0002). Pages are built in TypeScript;
+/// this side packages them: container, package document, navigation and NCX.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct EpubSpec {
+    #[allow(dead_code)]
+    schema_version: u32,
+    metadata: EpubMetadata,
+    resources: Vec<EpubResource>,
+    spine: Vec<String>,
+    nav: EpubNav,
+    ncx: bool,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct EpubMetadata {
+    identifier: String,
+    title: String,
+    language: String,
+    creator: Option<String>,
+    modified: String,
+    generator: Option<String>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct EpubResource {
+    id: String,
+    path: String,
+    media_type: String,
+    text: Option<String>,
+    base64: Option<String>,
+    properties: Option<String>,
+    stored: Option<bool>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct EpubNav {
+    heading: String,
+    items: Vec<EpubNavItem>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct EpubNavItem {
+    href: String,
+    label: String,
+    level: u8,
+}
+
+#[tauri::command]
+async fn export_epub(spec: String, path: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        use base64::Engine as _;
+        let spec: EpubSpec = serde_json::from_str(&spec).map_err(|error| error.to_string())?;
+
+        let mut resources = Vec::with_capacity(spec.resources.len());
+        for resource in &spec.resources {
+            let data: Vec<u8> = match (&resource.text, &resource.base64) {
+                (Some(text), _) => text.as_bytes().to_vec(),
+                (None, Some(encoded)) => base64::engine::general_purpose::STANDARD
+                    .decode(encoded)
+                    .map_err(|error| error.to_string())?,
+                (None, None) => Vec::new(),
+            };
+            let mut file = craft_epub::Resource::new(
+                resource.id.clone(),
+                resource.path.clone(),
+                resource.media_type.clone(),
+                data,
+            );
+            if let Some(properties) = &resource.properties {
+                file = file.with_properties(properties);
+            }
+            if resource.stored.unwrap_or(false) {
+                file = file.stored();
+            }
+            resources.push(file);
+        }
+
+        let book = craft_epub::Book {
+            metadata: craft_epub::Metadata {
+                identifier: spec.metadata.identifier,
+                title: spec.metadata.title,
+                language: spec.metadata.language,
+                creators: spec.metadata.creator.into_iter().collect(),
+                subjects: Vec::new(),
+                description: None,
+                modified: spec.metadata.modified,
+                generator: spec.metadata.generator,
+            },
+            layout: craft_epub::Layout::Reflowable,
+            resources,
+            spine: spec.spine,
+            nav: craft_epub::Nav {
+                kind: craft_epub::NavKind::Toc,
+                heading: spec.nav.heading,
+                items: spec
+                    .nav
+                    .items
+                    .into_iter()
+                    .map(|item| craft_epub::NavItem {
+                        href: item.href,
+                        label: item.label,
+                        level: item.level,
+                    })
+                    .collect(),
+            },
+            ncx: spec.ncx,
+        };
+
+        let bytes = craft_epub::write(&book).map_err(|error| error.to_string())?;
+        std::fs::write(&path, bytes).map_err(|error| error.to_string())
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
 #[tauri::command]
 async fn export_docx(document: String, path: String) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
@@ -1386,6 +1506,7 @@ pub fn run() {
             sync_read_text,
             sync_write_text,
             export_docx,
+            export_epub,
             sync_create_dir,
             sync_remove,
             sync_exists,

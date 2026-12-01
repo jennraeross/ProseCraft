@@ -547,3 +547,161 @@ ${spine.join("\n")}
     formatName: FORMAT_INFO.epub.formatName
   };
 }
+
+/** One file the native writer packages; `text` and `base64` are exclusive. */
+export type EpubResource = {
+  id: string;
+  path: string;
+  mediaType: string;
+  text?: string;
+  base64?: string;
+  properties?: string;
+  stored?: boolean;
+};
+
+/**
+ * The EPUB the Rust side packages (ADR 0002): the pages are the ones built here,
+ * and craft-epub writes the container, package document, navigation and NCX.
+ */
+export type EpubSpec = {
+  schemaVersion: 1;
+  metadata: {
+    identifier: string;
+    title: string;
+    language: string;
+    creator?: string;
+    modified: string;
+    generator: string;
+  };
+  resources: EpubResource[];
+  spine: string[];
+  nav: { heading: string; items: Array<{ href: string; label: string; level: number }> };
+  ncx: boolean;
+};
+
+function toBase64(bytes: Uint8Array): string {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary);
+}
+
+export async function buildEpubSpec(book: CompiledBook, options: PublishOptions): Promise<EpubSpec> {
+  const resolved = resolveBookCitations(book, options);
+  book = resolved.book;
+  const bibliography = resolved.bibliography;
+  const identifier = bookIdentifier();
+  const modified = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
+  const resources: EpubResource[] = [];
+  const spine: string[] = [];
+
+  resources.push({ id: "css", path: "styles.css", mediaType: "text/css", text: stylesheet(options) });
+
+  const coverAsset = book.cover ? await decodeEmbeddedImage(book.cover.dataUrl) : null;
+  const imagePaths = new Map<string, string>();
+  let imageIndex = 0;
+  for (const chapter of book.chapters) {
+    for (const scene of chapter.scenes) {
+      const parsed = new DOMParser().parseFromString(scene.html, "text/html");
+      for (const image of Array.from(parsed.body.querySelectorAll("img"))) {
+        const src = image.getAttribute("src") ?? "";
+        if (!src || imagePaths.has(src)) continue;
+        const asset = await decodeEmbeddedImage(src);
+        imageIndex += 1;
+        const filename = `image-${imageIndex}.${asset.extension}`;
+        imagePaths.set(src, `../images/${filename}`);
+        resources.push({
+          id: `image-${imageIndex}`,
+          path: `images/${filename}`,
+          mediaType: asset.mediaType,
+          base64: toBase64(asset.bytes),
+          stored: true
+        });
+      }
+    }
+  }
+
+  const page = (id: string, path: string, text: string): EpubResource => ({
+    id,
+    path,
+    mediaType: "application/xhtml+xml",
+    text
+  });
+
+  if (coverAsset) {
+    resources.push({
+      id: "cover-image",
+      path: `images/cover.${coverAsset.extension}`,
+      mediaType: coverAsset.mediaType,
+      base64: toBase64(coverAsset.bytes),
+      properties: "cover-image",
+      stored: true
+    });
+    resources.push(page("cover", "text/cover.xhtml", coverXhtml(book, `../images/cover.${coverAsset.extension}`)));
+    spine.push("cover");
+  }
+  if (options.includeTitlePage) {
+    resources.push(page("titlepage", "text/titlepage.xhtml", titlePageXhtml(book, !options.includeCopyrightPage)));
+    spine.push("titlepage");
+  }
+  if (options.includeCopyrightPage && book.copyright) {
+    resources.push(page("copyright", "text/copyright.xhtml", copyrightXhtml(book)));
+    spine.push("copyright");
+  }
+  if (book.dedication) {
+    resources.push(page("dedication", "text/dedication.xhtml", dedicationXhtml(book)));
+    spine.push("dedication");
+  }
+
+  const chapterItems = book.chapters.map((chapter, index) => ({
+    href: `text/chapter-${index + 1}.xhtml`,
+    label: chapter.label
+  }));
+
+  if (options.includeTableOfContents && book.chapters.length > 0) {
+    resources.push(page("contents", "text/contents.xhtml", contentsXhtml(chapterItems)));
+    spine.push("contents");
+  }
+  book.frontMatter.forEach((matter, index) => {
+    const id = `front-matter-${index + 1}`;
+    resources.push(page(id, `text/${id}.xhtml`, matterXhtml(matter, "front")));
+    spine.push(id);
+  });
+
+  const bookFootnotes = resolveBookFootnotes(book, options);
+  book.chapters.forEach((_, index) => {
+    const id = `chapter-${index + 1}`;
+    resources.push(
+      page(id, `text/chapter-${index + 1}.xhtml`, chapterXhtml(book, options, index, imagePaths, bookFootnotes))
+    );
+    spine.push(id);
+  });
+
+  book.backMatter.forEach((matter, index) => {
+    const id = `back-matter-${index + 1}`;
+    resources.push(page(id, `text/${id}.xhtml`, matterXhtml(matter, "back")));
+    spine.push(id);
+  });
+  if (bibliography && bibliography.entries.length > 0) {
+    resources.push(page("bibliography", "text/bibliography.xhtml", bibliographyXhtml(bibliography)));
+    spine.push("bibliography");
+  }
+
+  return {
+    schemaVersion: 1,
+    metadata: {
+      identifier,
+      title: book.title,
+      language: "en",
+      ...(book.author ? { creator: book.author } : {}),
+      modified,
+      generator: "ProseCraft"
+    },
+    resources,
+    spine,
+    nav: {
+      heading: "Contents",
+      items: chapterItems.map((item) => ({ href: item.href, label: item.label, level: 1 }))
+    },
+    ncx: true
+  };
+}
