@@ -331,6 +331,22 @@ fn sync_create_dir(path: String) -> Result<(), String> {
     std::fs::create_dir_all(&path).map_err(|error| error.to_string())
 }
 
+/// Writes a DOCX from craft-wordmodel JSON (ADR 0002). Mapping the book is the
+/// frontend's job; this side only writes the package. CPU-bound on a long book, so
+/// it runs off the IPC thread.
+#[tauri::command]
+async fn export_docx(document: String, path: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let doc: craft_wordmodel::Document =
+            serde_json::from_str(&document).map_err(|error| error.to_string())?;
+        craft_docx::set_application_name("ProseCraft");
+        let bytes = craft_docx::write(&doc).map_err(|error| error.to_string())?;
+        std::fs::write(&path, bytes).map_err(|error| error.to_string())
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
 /// Removes a file or directory tree; a missing path is not an error.
 #[tauri::command]
 fn sync_remove(path: String) -> Result<(), String> {
@@ -1369,6 +1385,7 @@ pub fn run() {
             sync_list_dir,
             sync_read_text,
             sync_write_text,
+            export_docx,
             sync_create_dir,
             sync_remove,
             sync_exists,

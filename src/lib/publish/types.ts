@@ -253,6 +253,8 @@ export type ExportPayload = {
   filename: string;
   extension: string;
   formatName: string;
+  /** Set when the Rust writer produces the file instead of the Blob (ADR 0002). */
+  nativeDocx?: string;
 };
 
 export const FORMAT_INFO: Record<ExportFormat, {

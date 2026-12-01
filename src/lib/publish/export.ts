@@ -1,5 +1,6 @@
 import { prepareBookRichContent } from "../rich/prepare";
 import { resolveCoverImage } from "./cover";
+import { NATIVE_DOCX_ENABLED, nativeDocxDocument } from "./native-docx";
 import { exportHtml } from "./html";
 import { resolveStyleTokens } from "./presets";
 import type { CompiledBook, ExportPayload, ExportFormat, PublishOptions } from "./types";
@@ -39,6 +40,18 @@ export async function renderExport(
       return exportEpub(preparedBook, options);
     }
     case "docx": {
+      if (NATIVE_DOCX_ENABLED) {
+        const { isTauri } = await import("@tauri-apps/api/core");
+        if (isTauri()) {
+          return {
+            blob: new Blob([], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }),
+            filename: `${slugifyFilename(book.title)}.${FORMAT_INFO.docx.extension}`,
+            extension: FORMAT_INFO.docx.extension,
+            formatName: FORMAT_INFO.docx.formatName,
+            nativeDocx: nativeDocxDocument(preparedBook, options)
+          };
+        }
+      }
       const { exportDocx } = await import("./docx");
       return exportDocx(preparedBook, options);
     }

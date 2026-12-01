@@ -1,0 +1,9 @@
+[package]
+name = "docx-parity"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+craft-docx = { git = "https://github.com/storytold/craft-libs", rev = "39c7c75c52aca67716e5b4bb46dd1196ae1943cc" }
+craft-wordmodel = { git = "https://github.com/storytold/craft-libs", rev = "39c7c75c52aca67716e5b4bb46dd1196ae1943cc" }
+serde_json = "1"

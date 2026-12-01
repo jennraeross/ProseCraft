@@ -25,6 +25,10 @@ tauri-plugin-fs = "2"
 fontdb = "0.24"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# DOCX writing lives in craft-libs (ADR 0002 in the owner's architecture notes):
+# the frontend sends craft-wordmodel JSON and this side writes the package.
+craft-docx = { git = "https://github.com/storytold/craft-libs", rev = "39c7c75c52aca67716e5b4bb46dd1196ae1943cc" }
+craft-wordmodel = { git = "https://github.com/storytold/craft-libs", rev = "39c7c75c52aca67716e5b4bb46dd1196ae1943cc" }
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

@@ -59,6 +59,11 @@ export async function saveExport(payload: ExportPayload): Promise<SaveResult> {
       filters: [{ name: payload.formatName, extensions: [payload.extension] }]
     });
     if (!path) return { outcome: "cancelled" };
+    if (payload.nativeDocx) {
+      const { invoke } = await import("@tauri-apps/api/core");
+      await invoke("export_docx", { document: payload.nativeDocx, path });
+      return { outcome: "saved", filename: basename(path, payload.filename) };
+    }
     const bytes = new Uint8Array(await payload.blob.arrayBuffer());
     await writeFile(path, bytes);
     return { outcome: "saved", filename: basename(path, payload.filename) };
