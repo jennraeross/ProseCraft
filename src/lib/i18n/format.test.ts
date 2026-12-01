@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { AVAILABLE_LOCALES } from "./catalog";
 import { formatNumber, renderMessage, translate, translateWithFallback } from "./format";
 
 describe("renderMessage", () => {
@@ -62,5 +63,19 @@ describe("formatNumber", () => {
   it("uses the locale's separators", () => {
     expect(formatNumber(1234567, "en")).toBe("1,234,567");
     expect(formatNumber(1234567, "de")).toBe("1.234.567");
+  });
+});
+
+describe("localized arguments in the shipped catalogs", () => {
+  it("formats the source limit and keeps the snapshot date in every locale", () => {
+    for (const locale of AVAILABLE_LOCALES) {
+      const limit = translate(locale, "rich.sourceLimit", { limit: 20_000 });
+      expect(limit).not.toMatch(/\{limit/);
+      expect(limit).toContain(formatNumber(20_000, locale));
+
+      const snapshot = translate(locale, "snapshots.beforeRestore", { date: "2026-11-24" });
+      expect(snapshot).not.toMatch(/\{date/);
+      expect(snapshot).toContain("2026-11-24");
+    }
   });
 });

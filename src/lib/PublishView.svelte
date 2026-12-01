@@ -660,7 +660,7 @@
         <div><strong>{compiled.chapters.length}</strong><span>{t("publish.chapters")}</span></div>
         <div><strong>{compiled.scenes}</strong><span>{t("publish.scenes")}</span></div>
         <div><strong>{formatNumber(compiled.words, localeState.locale)}</strong><span>{t("publish.words")}</span></div>
-        <div><strong>{pageEstimate === null ? "—" : pageEstimate}</strong><span>{pageEstimate === null ? t("publish.reflowable") : t("publish.pages")}</span></div>
+        <div><strong>{pageEstimate === null ? "—" : formatNumber(pageEstimate, localeState.locale)}</strong><span>{pageEstimate === null ? t("publish.reflowable") : t("publish.pages")}</span></div>
       </div>
 
       <section class="publish-section">
