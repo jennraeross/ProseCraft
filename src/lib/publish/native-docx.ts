@@ -9,7 +9,7 @@
 import type { CompiledBook, PublishOptions } from "./types";
 import { bookToWordModel } from "./wordmodel";
 
-export const NATIVE_DOCX_ENABLED = false;
+export const NATIVE_DOCX_ENABLED = true;
 
 /** The wire payload: a schema version around the model, so a mismatch fails loudly. */
 export function nativeDocxDocument(book: CompiledBook, options: PublishOptions): string {
