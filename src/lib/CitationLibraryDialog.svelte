@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { closeOnBackdrop } from "$lib/dialog-backdrop";
   import { onMount } from "svelte";
   import { Pencil, Plus, Search, Trash2, Upload, X } from "@lucide/svelte";
   import type { DocumentData } from "$lib/publish/types";
@@ -203,10 +204,6 @@
     onClose();
   }
 
-  function handleBackdrop(event: MouseEvent) {
-    if (event.target === dialog) onClose();
-  }
-
   function startAdd() {
     formMode = "add";
     editingId = null;
@@ -348,7 +345,7 @@
   bind:this={dialog}
   aria-labelledby="citation-library-title"
   oncancel={handleCancel}
-  onclick={handleBackdrop}
+  use:closeOnBackdrop={{ onClose: onClose }}
 >
   <div class="settings-header">
     <div>

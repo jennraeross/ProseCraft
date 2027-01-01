@@ -3,6 +3,7 @@
   import { cubicOut } from "svelte/easing";
   import { fade, scale } from "svelte/transition";
   import { X } from "@lucide/svelte";
+  import { closeOnBackdrop } from "$lib/dialog-backdrop";
   import { formatKey, localizedShortcutGroups } from "$lib/shortcuts";
   import { t } from "$lib/i18n/state.svelte";
 
@@ -64,10 +65,6 @@
     status = null;
   });
 
-  function handleLayerClick(event: MouseEvent) {
-    if (event.target === event.currentTarget) onClose();
-  }
-
   function printSheet() {
     // The class scopes the print stylesheet to this sheet only.
     document.body.classList.add(printClass);
@@ -94,7 +91,7 @@
     class="shortcuts-layer"
     in:fade={{ duration: reducedMotion ? 0 : 220 }}
     out:fade={{ duration: reducedMotion ? 0 : 160 }}
-    onclick={handleLayerClick}
+    use:closeOnBackdrop={{ onClose }}
     role="presentation"
   >
     <div

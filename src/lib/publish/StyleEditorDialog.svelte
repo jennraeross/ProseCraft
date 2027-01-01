@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import { X } from "@lucide/svelte";
+  import { closeOnBackdrop } from "$lib/dialog-backdrop";
   import {
     CUSTOM_STYLE_LABEL_LIMIT,
     STYLE_FONTS,
@@ -83,10 +84,6 @@
     event.preventDefault();
     onCancel();
   }
-
-  function handleBackdrop(event: MouseEvent) {
-    if (event.target === dialog) onCancel();
-  }
 </script>
 
 <dialog
@@ -94,7 +91,7 @@
   bind:this={dialog}
   aria-labelledby="style-editor-title"
   oncancel={handleCancel}
-  onclick={handleBackdrop}
+  use:closeOnBackdrop={{ onClose: onCancel }}
 >
   <form onsubmit={submit}>
     <div class="style-editor-header">

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import { Search, X } from "@lucide/svelte";
+  import { closeOnBackdrop } from "$lib/dialog-backdrop";
   import { replaceInDocuments, type ReplaceResult } from "$lib/replace";
   import { MAX_SEARCH_HITS, searchDocuments, type SearchChapter, type SearchHit } from "$lib/search";
   import type { DocumentData } from "$lib/publish/types";
@@ -186,10 +187,6 @@
     selectedIndex = 0;
   }
 
-  function handleBackdrop(event: MouseEvent) {
-    if (event.target === dialog) onClose();
-  }
-
   function handleCancel(event: Event) {
     event.preventDefault();
     onClose();
@@ -200,7 +197,7 @@
   class="search-dialog"
   bind:this={dialog}
   aria-labelledby="project-search-title"
-  onclick={handleBackdrop}
+  use:closeOnBackdrop={{ onClose }}
   oncancel={handleCancel}
   onkeydown={handleDialogKeydown}
 >

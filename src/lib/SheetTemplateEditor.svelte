@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { closeOnBackdrop } from "$lib/dialog-backdrop";
   import { onMount, untrack } from "svelte";
   import { ChevronDown, ChevronUp, Plus, Trash2, X } from "@lucide/svelte";
   import {
@@ -188,10 +189,6 @@
     onclose();
   }
 
-  function handleBackdrop(event: MouseEvent): void {
-    if (event.target === dialog) onclose();
-  }
-
   function handleCancel(event: Event): void {
     event.preventDefault();
     onclose();
@@ -219,7 +216,7 @@
   class="settings-dialog sheet-template-dialog"
   bind:this={dialog}
   aria-labelledby={`${uid}-title`}
-  onclick={handleBackdrop}
+  use:closeOnBackdrop={{ onClose: onclose }}
   oncancel={handleCancel}
 >
   <div class="settings-header">
