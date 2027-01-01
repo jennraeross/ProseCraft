@@ -7925,8 +7925,11 @@
   // Zen mode hides the tiles, so the grid then stays a single column for the editor.
   const splitColumns = $derived(zenInterfaceHidden ? 1 : tileColumns(splitPanes.length + 1, tileGridWidth, 300));
   const tilesOpen = $derived(splitPanes.length > 0 && !zenInterfaceHidden);
+  // WebKitGTK can leave the page unscrollable in the Linux desktop app.
+  // Give a lone document the same native scroll container as a split editor.
+  const linuxSingleEditor = $derived(desktopRuntime && !tilesOpen && navigator.platform.startsWith("Linux"));
   // The editor takes the whole first column; the reference tiles share the other columns and wrap into rows of the same height.
-  const tileRows = $derived(splitColumns > 1
+  const tileRows = $derived(!tilesOpen ? 1 : splitColumns > 1
     ? Math.max(1, Math.ceil(splitPanes.length / (splitColumns - 1)))
     : splitPanes.length + 1);
 
@@ -7951,7 +7954,7 @@
     void showUpdateBanner;
     void showInstallBanner;
     void storageError;
-    if (!tilesOpen) return;
+    if (!tilesOpen && !linuxSingleEditor) return;
     measureTileGrid();
     const frame = requestAnimationFrame(measureTileGrid);
     return () => cancelAnimationFrame(frame);
@@ -11005,7 +11008,7 @@
           </button>
         </div>
       </div>
-      <div class="editor-panel" class:editor-panel-hidden={workspaceView !== "writing"} class:typewriter-mode={typewriterMode} class:split-open={tilesOpen}>
+      <div class="editor-panel" class:local-scroll={linuxSingleEditor} class:editor-panel-hidden={workspaceView !== "writing"} class:typewriter-mode={typewriterMode} class:split-open={tilesOpen}>
       <div class="tile-grid" class:split-open={tilesOpen} class:stacked-tiles={tilesOpen && splitColumns === 1} class:target-drop-active={gridDropActive} style={`--tile-columns: ${splitColumns}; --tile-rows: ${tileRows}; --tile-grid-top: ${tileGridTop}px; --tile-grid-bottom: ${tileGridBottom}px`} bind:this={tileGridElement} bind:clientWidth={tileGridWidth} role="group" aria-label={t("editor.tiles")} ondragenter={handleGridDragEnter} ondragover={handleTargetDragOver} ondragleave={handleGridDragLeave} ondrop={handleTargetDrop}>
       <div
         class="editor-column"
@@ -13816,7 +13819,9 @@
   .editor-panel { display: flex; width: 100%; justify-content: center; }
   .editor-panel.typewriter-mode { padding-bottom: 50vh; }
   /* The tile's scroll area carries the typewriter padding once the editor scrolls on its own. */
+  .editor-panel.local-scroll.typewriter-mode,
   .editor-panel.split-open.typewriter-mode { padding-bottom: 0; }
+  .editor-panel.local-scroll.typewriter-mode .editor-scroll,
   .editor-panel.split-open.typewriter-mode .editor-scroll { padding-bottom: 50vh; }
   .editor-panel-hidden { display: none; }
   .editor-column { position: relative; width: min(100%, 690px); }
@@ -13827,17 +13832,21 @@
   .tile-grid.split-open .toolbar { flex-wrap: wrap; }
   .split-tile { display: flex; min-width: 0; }
   /* Open tiles split the viewport like a tiling window manager: the grid takes the space below the controls and every tile scrolls on its own. */
+  .local-scroll .tile-grid,
   .tile-grid.split-open {
     height: calc(100vh - var(--tile-grid-top, 0px) - var(--tile-grid-bottom, 0px));
     height: calc(100dvh - var(--tile-grid-top, 0px) - var(--tile-grid-bottom, 0px));
     align-items: stretch;
     grid-template-rows: repeat(var(--tile-rows, 1), minmax(0, 1fr));
   }
+  .local-scroll .tile-grid > .editor-column,
   .tile-grid.split-open > .editor-column,
   .tile-grid.split-open > .split-tile { height: 100%; min-height: 0; overflow: hidden; }
   .tile-grid.split-open:not(.stacked-tiles) > .editor-column { grid-column: 1; grid-row: 1 / -1; }
+  .local-scroll .tile-grid .editor-scroll,
   .tile-grid.split-open .editor-scroll { height: 100%; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
   /* The toolbar sticks to the tile instead of the page; its own surface stays opaque above the text. */
+  .local-scroll .tile-grid .editor-tools,
   .tile-grid.split-open:not(.stacked-tiles) .editor-tools { top: 0; }
   /* One column stacks the tiles instead of squeezing them, and the page scrolls again. */
   .tile-grid.split-open.stacked-tiles { height: auto; grid-template-rows: none; }
